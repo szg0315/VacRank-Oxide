@@ -2,6 +2,15 @@
 
 面向 DFT 前筛选的开源氧空位形成能工作台。输入一批化学式或专家提供的位点特征，按同一 DFT 口径排序并导出报告。
 
+## Live Interactive Workbenches
+
+Try **VacRank-Oxide** directly in your browser without local installation:
+
+- **International Mirror (Streamlit Community Cloud):** [Launch Workbench](https://vacrank-oxide.streamlit.app/)
+- **Mainland China Mirror (ModelScope Studio — No Proxy Required):** [Launch Workbench](https://www.modelscope.cn/studios/szg0315/VacRank-Oxide)
+
+> **Note:** Free-tier cloud instances automatically sleep after extended periods of inactivity. If a workbench is waking up, please allow 30–60 seconds for initialization, or run locally via `streamlit run app.py`.
+
 ## 魔搭创空间（ModelScope Studio）
 
 1. 打开[魔搭创空间](https://modelscope.cn/studios)，创建创空间。若页面提供 GitHub 导入，选择 `szg0315/VacRank-Oxide` 仓库的 `main` 分支。也可在「空间文件」上传项目文件，或使用创空间提供的 Git 仓库同步项目。
