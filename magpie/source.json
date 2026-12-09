@@ -1,0 +1,26 @@
+{
+  "repository": "https://github.com/hackingmaterials/matminer",
+  "commit": "f89a530b76070fb613737b181381833330fb50c2",
+  "files": {
+    "Number": {
+      "git_blob_sha1": "95e7ebd83c5feb27624d65cbeb801aced9ade9ce",
+      "sha256": "8fc501dc139d079d940dfeb1e9e56b2b32a9f935fc11d1eaac409ae2947ba045",
+      "lines": 112
+    },
+    "AtomicWeight": {
+      "git_blob_sha1": "6de900d7e9d07ddbfaca4cd8b67a9047c0020069",
+      "sha256": "8ce536156435dbf45f41ae91d96a2bff8139dbec8bbf0f74bfc412db9cfd7049",
+      "lines": 112
+    },
+    "Electronegativity": {
+      "git_blob_sha1": "a689c21dd4302c0558f6bd31f2c6deabf779b479",
+      "sha256": "c1801e33c604750c4d7e93765fa008c7f7e501ddbf328a0b180af42cc088f64b",
+      "lines": 112
+    },
+    "CovalentRadius": {
+      "git_blob_sha1": "b67e57180972f6f55d169fb497d91b76b035573a",
+      "sha256": "a291a255ae3a9fef4f73a9cd873fb1aba482066b1e1f373477c5b164c910d8dc",
+      "lines": 112
+    }
+  }
+}
