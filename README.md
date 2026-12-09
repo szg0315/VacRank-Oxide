@@ -1,0 +1,41 @@
+# VacRank-Oxide
+
+面向 DFT 前筛选的开源氧空位形成能工作台。输入一批化学式或专家提供的位点特征，按同一 DFT 口径排序并导出报告。
+
+## 本地运行
+
+支持 Python 3.10、3.11 和 3.13。进入此项目目录后创建独立环境并安装依赖。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1
+```
+
+macOS / Linux 用 `.venv/bin/python` 运行后两条命令。模型、属性表和覆盖索引随项目提供，应用启动和推理只读本目录，初次依赖安装需要访问软件源。网页默认在终端显示的本地地址打开。
+
+| 工作页面 | 输入 | 输出 |
+|---|---|---|
+| 化学式批量初筛 | 每行一个化学式，或 UTF-8 CSV 的 `formula` 列 | 预测最低记录形成能、排序、三层训练覆盖、逐行状态。Kumagai 未见元素标记 Out-of-Scope，其他行继续 |
+| 专家位点精筛 | 133 个有限数值的 JSON 对象或对象数组，或对应列名的 CSV。可另填 `formula` 和 `site_id` | 位点形成能。提供化学式时核对组成统计并标记训练覆盖，否则三个覆盖字段为 Unknown |
+| Benchmark & Data Attribution | 无需输入 | 分组验证结果、模型边界、引用及许可 |
+
+两种输入页都有可直接运行的公开例子。结果 CSV 含 UTC 时间、口径、模型版本、原输入行和三个覆盖标记。位点报告另含推理所用 133 项特征的 JSON 文本。两种化学式模型各自排序。见 [方法学与数据署名](METHODS.md)。
+
+## Streamlit Community Cloud
+
+推送到 GitHub 后，从 Community Cloud 选择该仓库、`main` 分支和入口文件 `app.py`。在 Advanced settings 中选择 Python 3.11。平台从仓库根目录读取 `requirements.txt` 和 `.streamlit/config.toml`。
+
+## 开发与核对
+
+```text
+python -m unittest discover -s tests -v
+```
+
+`vacrank.py` 实现输入与批次排序，`app.py` 提供三个工作页面。原始 `.joblib` 权重与从中导出的 `.npz` 树参数一同发布，SHA-256 记录在 `assets/manifest.json`。应用使用已打包的 `.npz` 推理，沿用树的分裂阈值、叶节点预测值和集成权重。
+
+维护者可在原始训练环境使用 scikit-learn 1.9.1 和 joblib 1.6.0，运行 `python tools/export_models.py` 从现有 `.joblib` 重新导出树参数。需要连同属性表、覆盖索引和示例重建时，运行 `python tools/prepare_assets.py <研究项目目录>`，并提供经校验的公开源表和原训练产物。
+
+## 许可
+
+VacRank-Oxide 自有软件代码和配套文档采用 [MIT](LICENSE)。`assets/` 保留第三方来源和数据派生关系，MIT 代码许可不代替源数据及引用要求。两套训练数据的作者、DOI 和 CC BY 4.0 许可见 [方法学与数据署名](METHODS.md)。

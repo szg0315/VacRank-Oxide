@@ -1,0 +1,4 @@
+# The asset manifest verifies the original bytes on every platform.
+/assets/** -text whitespace=cr-at-eol
+# The upstream Magpie tables include original padding spaces.
+/assets/magpie/*.table -whitespace

@@ -1,0 +1,21 @@
+{
+  "dataset_doi_oqmd": "10.5281/zenodo.10028980",
+  "dataset_repo_kumagai": "https://github.com/kumagai-group/oxygen_vacancies_db",
+  "dataset_kumagai_commit": "e310353ecbf698499c85a5ec5416b76e82dcecfd",
+  "files_sha256": {
+    "example_site.json": "b43b501d03e8ddcb1e37dfc0234577c411ba69897fca17ba9d1b20784a534116",
+    "kumagai_coverage.json": "45c272ef86b28a2edd30456bd9d7d5fc6fa56b77e317c2011a42b6667cb2d885",
+    "magpie/AtomicWeight.table": "8ce536156435dbf45f41ae91d96a2bff8139dbec8bbf0f74bfc412db9cfd7049",
+    "magpie/CovalentRadius.table": "a291a255ae3a9fef4f73a9cd873fb1aba482066b1e1f373477c5b164c910d8dc",
+    "magpie/Electronegativity.table": "c1801e33c604750c4d7e93765fa008c7f7e501ddbf328a0b180af42cc088f64b",
+    "magpie/Number.table": "8fc501dc139d079d940dfeb1e9e56b2b32a9f935fc11d1eaac409ae2947ba045",
+    "magpie/source.json": "600e10b9e5bb29a906a5a1ff36471b5b8b47d2356619a1792c09a638672957c1",
+    "oqmd_coverage.json": "17f832eb333644c025f827b9a4c170a8b978de38c264b819b1728c6e286e71e5",
+    "v4.joblib": "0aa48d85dbfd3ea6d7449bbfc46b798e83c9732a22ed016dcfe2543934151457",
+    "v5.joblib": "e99da2d30a8ed42b6c1cf69d584c1c7c9508ccc5b953d13535fb074f65d1891c",
+    "v6.joblib": "3cc109b5527a2ec96466c173f56a7088a0f2bd12416b686726c181acf5781264",
+    "v4.npz": "835aecde65c9d947b57aa2639922d318709ed41e3de081a173e93fbbd3c688f6",
+    "v5.npz": "aad873dc137a3c1a8a5d220371361b37c29728f1981d5f6e80870c912419a012",
+    "v6.npz": "e0dc962c1ec473dc1fec362109a1c41293e19bf8a881af46575a31e006f43727"
+  }
+}
