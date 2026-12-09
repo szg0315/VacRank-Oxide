@@ -1,0 +1,4 @@
+{
+    "framework": "streamlit",
+    "entry_file": "app.py"
+}

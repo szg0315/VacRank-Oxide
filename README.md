@@ -2,6 +2,14 @@
 
 面向 DFT 前筛选的开源氧空位形成能工作台。输入一批化学式或专家提供的位点特征，按同一 DFT 口径排序并导出报告。
 
+## 魔搭创空间（ModelScope Studio）
+
+1. 打开[魔搭创空间](https://modelscope.cn/studios)，创建创空间。若页面提供 GitHub 导入，选择 `szg0315/VacRank-Oxide` 仓库的 `main` 分支。也可在「空间文件」上传项目文件，或使用创空间提供的 Git 仓库同步项目。
+2. 在部署设置中选择 **Streamlit** 框架和 **CPU** 资源。根目录的 `configuration.json` 记录框架和入口。若页面要求填写入口，填 `app.py`。若镜像可选 Python 版本，优先选 **Python 3.11**。依赖由根目录的 `requirements.txt` 提供。
+3. 构建完成后，打开应用运行「公开掺杂梯度示例」，确认结果表和排序图正常显示。需要分享给其他用户时，将创空间设为公开。
+
+手动同步时，保留仓库目录结构，包括 `assets/`、`.streamlit/` 和项目根目录的 Python 模块。相关操作见[魔搭创空间入门](https://modelscope.cn/posts/434564)。
+
 ## 本地运行
 
 支持 Python 3.10、3.11 和 3.13。进入此项目目录后创建独立环境并安装依赖。
