@@ -44,6 +44,25 @@ python -m unittest discover -s tests -v
 
 维护者可在原始训练环境使用 scikit-learn 1.9.1 和 joblib 1.6.0，运行 `python tools/export_models.py` 从现有 `.joblib` 重新导出树参数。需要连同属性表、覆盖索引和示例重建时，运行 `python tools/prepare_assets.py <研究项目目录>`，并提供经校验的公开源表和原训练产物。
 
+## 双端发布
+
+在项目的 `.venv` 安装 `requirements.txt` 和 `requirements-dev.txt`。浏览器检查使用本机 Chrome 或 Edge。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+pwsh -NoProfile -File tools/release.ps1 -CheckOnly
+# 通过自测后提交，再从干净的 main 分支发布。
+pwsh -NoProfile -File tools/release.ps1
+```
+
+脚本会运行单元测试，检查桌面与窄屏页面、排序图及 CSV 下载，然后预检两端的推送。默认目的地为 `origin/main` 和 `modelscope/main`。`-DryRun` 运行完整预检。若创空间默认分支是 `master`，先对齐创空间的部署分支与 Git 历史。如决定保留 `master`，在历史可快进后加用 `-ModelScopeBranch master`。推送后在两个平台分别查看构建状态。
+
+首次为魔搭配置凭据时，在[魔搭访问令牌页](https://www.modelscope.cn/my/myaccesstoken)创建有写权限的令牌，再在本机终端执行下列命令，并在隐藏的提示中粘贴令牌。凭据交给本机 Git Credential Manager，远程 URL 中无需填写令牌。
+
+```powershell
+pwsh -NoProfile -File tools/release.ps1 -ConfigureModelScopeCredential
+```
+
 ## 许可
 
 VacRank-Oxide 自有软件代码和配套文档采用 [MIT](LICENSE)。`assets/` 保留第三方来源和数据派生关系，MIT 代码许可不代替源数据及引用要求。两套训练数据的作者、DOI 和 CC BY 4.0 许可见 [方法学与数据署名](METHODS.md)。

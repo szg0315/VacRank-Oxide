@@ -1,0 +1,107 @@
+"""Exercise the published Streamlit workflow in a local headless browser."""
+import csv
+import math
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
+
+from playwright.sync_api import Error, expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+VIEWPORTS = ((1440, 960), (390, 844))
+
+
+def wait_for_server(server, url):
+    deadline = time.monotonic() + 45
+    while server.poll() is None and time.monotonic() < deadline:
+        try:
+            with urlopen(f"{url}/_stcore/health", timeout=1) as response:
+                if response.status == 200:
+                    return
+        except (URLError, OSError):
+            time.sleep(0.25)
+    raise RuntimeError("Streamlit did not return HTTP 200 from its health endpoint")
+
+
+def open_browser(chromium):
+    try:
+        return chromium.launch(channel="chrome", headless=True)
+    except Error:
+        return chromium.launch(channel="msedge", headless=True)
+
+
+def verify_viewport(browser, url, width, height):
+    with browser.new_context(
+        viewport={"width": width, "height": height}, accept_downloads=True,
+    ) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+
+        response = page.goto(url, wait_until="domcontentloaded")
+        assert response is not None and response.status == 200, "Page did not return HTTP 200"
+        page.get_by_role("button", name="运行公开掺杂梯度示例").click()
+        table = page.get_by_role("table", name="筛选结果")
+        expect(table.get_by_text("CeO2", exact=True)).to_be_visible()
+        expect(page.get_by_test_id("stVegaLiteChart").locator("svg, canvas").first).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "Page overflows its viewport"
+        expect(table.locator("td.vr-num").first).to_have_css("text-align", "right")
+        assert "monospace" in table.evaluate("(element) => getComputedStyle(element).fontFamily")
+
+        with page.expect_download() as downloaded:
+            page.get_by_role("button", name="下载完整 CSV").click()
+        download = downloaded.value
+        export = context.request.get(download.url)
+        assert export.status == 200, f"CSV download returned HTTP {export.status}"
+        assert export.body() == download.path().read_bytes(), "Downloaded CSV differs from the HTTP response"
+        with download.path().open(encoding="utf-8-sig", newline="") as file:
+            rows = list(csv.DictReader(file))
+        assert rows and any(row["formula"] == "CeO2" for row in rows), "CSV lacks demo results"
+        assert all(row["model_version"] == "v5" and math.isfinite(float(row["predicted_eV_per_O"]))
+                   for row in rows), "CSV contains invalid predictions"
+        expect(page.get_by_test_id("stException")).to_have_count(0)
+        assert not errors, "\n".join(errors)
+        print(f"{width}x{height}: page and CSV HTTP 200, {len(rows)} predictions, no browser errors")
+
+
+def main():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    with tempfile.TemporaryFile() as log:
+        server = subprocess.Popen(
+            [sys.executable, "-m", "streamlit", "run", "app.py",
+             "--server.address", "127.0.0.1", "--server.port", str(port),
+             "--server.headless", "true", "--browser.gatherUsageStats", "false"],
+            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        try:
+            wait_for_server(server, url)
+            with sync_playwright() as playwright:
+                with open_browser(playwright.chromium) as browser:
+                    for viewport in VIEWPORTS:
+                        verify_viewport(browser, url, *viewport)
+        except Exception:
+            log.seek(0)
+            print(log.read().decode(errors="replace"), file=sys.stderr)
+            raise
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
+
+if __name__ == "__main__":
+    main()
