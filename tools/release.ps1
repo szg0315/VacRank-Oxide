@@ -95,6 +95,11 @@ try {
         }
         Write-Host "Confirmed $($target.Key) $($target.Value) at $commit"
     }
+
+    & $python tools/browser_smoke.py --streamlit-cloud
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'Git pushes were verified. Streamlit Cloud rendering is still unconfirmed.'
+    }
 } finally {
     $env:GIT_TERMINAL_PROMPT = $previousPrompts
     $env:GCM_INTERACTIVE = $previousInteractive

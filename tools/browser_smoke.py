@@ -1,4 +1,5 @@
-"""Exercise the published Streamlit workflow in a local headless browser."""
+"""Check the local Streamlit workflow or the hosted page in a headless browser."""
+import argparse
 import csv
 import math
 import socket
@@ -8,12 +9,15 @@ import tempfile
 import time
 from pathlib import Path
 from urllib.error import URLError
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from playwright.sync_api import Error, expect, sync_playwright
+from playwright.sync_api import Error, TimeoutError, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWPORTS = ((1440, 960), (390, 844))
+STREAMLIT_CLOUD_URL = "https://vacrank-oxide.streamlit.app/"
+WORKBENCH_TITLE = "VacRank-Oxide | Pre-DFT Oxygen Vacancy Formation Energy Workbench"
 
 
 def wait_for_server(server, url):
@@ -33,6 +37,40 @@ def open_browser(chromium):
         return chromium.launch(channel="chrome", headless=True)
     except Error:
         return chromium.launch(channel="msedge", headless=True)
+
+
+def verify_streamlit_cloud(browser, url=STREAMLIT_CLOUD_URL, timeout=75):
+    chrome_version = browser.version.split(".")[0]
+    user_agent = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        f"(KHTML, like Gecko) Chrome/{chrome_version}.0.0.0 Safari/537.36"
+    )
+    app_origin = urlsplit(url).netloc
+    with browser.new_context(user_agent=user_agent) as context:
+        page = context.new_page()
+        deadline = time.monotonic() + timeout
+
+        def remaining_ms():
+            return max(1, (deadline - time.monotonic()) * 1000)
+
+        page.goto(url, wait_until="commit", timeout=remaining_ms())
+        wake_requested = False
+        # Streamlit Cloud can put the application in a same-origin iframe.
+        while time.monotonic() < deadline:
+            for frame in page.frames:
+                if urlsplit(frame.url).netloc != app_origin or frame.is_detached():
+                    continue
+                title = frame.get_by_role("heading", name=WORKBENCH_TITLE, exact=True)
+                if title.is_visible():
+                    print(f"Streamlit Cloud rendered the workbench title: {WORKBENCH_TITLE}")
+                    return
+                wake = frame.get_by_role("button", name="Yes, get this app back up!", exact=True)
+                if not wake_requested and wake.is_visible():
+                    print("Streamlit Cloud is waking up. Waiting for the workbench title.", flush=True)
+                    wake.click(timeout=remaining_ms())
+                    wake_requested = True
+            page.wait_for_timeout(min(250, remaining_ms()))
+        raise TimeoutError(f"The workbench title did not appear within {timeout} seconds.")
 
 
 def verify_viewport(browser, url, width, height):
@@ -104,4 +142,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--streamlit-cloud", action="store_true", help="check the hosted workbench title")
+    if parser.parse_args().streamlit_cloud:
+        try:
+            with sync_playwright() as playwright:
+                with open_browser(playwright.chromium) as browser:
+                    verify_streamlit_cloud(browser)
+        except Error as error:
+            print(f"Streamlit Cloud rendering unconfirmed: {str(error).splitlines()[0]}", file=sys.stderr)
+            sys.exit(1)
+    else:
+        main()
