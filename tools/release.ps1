@@ -5,7 +5,7 @@ param(
     [Parameter(ParameterSetName = 'Release')]
     [switch] $DryRun,
     [Parameter(ParameterSetName = 'Release')]
-    [string] $ModelScopeBranch = 'main',
+    [string] $ModelScopeBranch = 'master',
     [Parameter(ParameterSetName = 'Credential')]
     [switch] $ConfigureModelScopeCredential
 )

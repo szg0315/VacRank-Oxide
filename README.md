@@ -55,7 +55,7 @@ pwsh -NoProfile -File tools/release.ps1 -CheckOnly
 pwsh -NoProfile -File tools/release.ps1
 ```
 
-脚本会运行单元测试，检查桌面与窄屏页面、排序图及 CSV 下载，然后预检两端的推送。默认目的地为 `origin/main` 和 `modelscope/main`。`-DryRun` 运行完整预检。若创空间默认分支是 `master`，先对齐创空间的部署分支与 Git 历史。如决定保留 `master`，在历史可快进后加用 `-ModelScopeBranch master`。推送后在两个平台分别查看构建状态。
+脚本会运行单元测试，检查桌面与窄屏页面、排序图及 CSV 下载，然后预检两端的推送。默认将本地 `main` 发布到 `origin/main` 和 `modelscope/master`。`-DryRun` 运行完整预检。若创空间更改了默认分支，可用 `-ModelScopeBranch` 指定新的分支。推送后在两个平台分别查看构建状态。
 
 首次为魔搭配置凭据时，在[魔搭访问令牌页](https://www.modelscope.cn/my/myaccesstoken)创建有写权限的令牌，再在本机终端执行下列命令，并在隐藏的提示中粘贴令牌。凭据交给本机 Git Credential Manager，远程 URL 中无需填写令牌。
 
