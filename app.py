@@ -8,7 +8,7 @@ import streamlit as st
 from vacrank import ASSETS, DEMO_FORMULAS, formulas_from_csv, rank_formulas, rank_sites, site_columns, site_records
 from range_view import energy_bounds, show_formula_result
 from screening_view import show_result
-from workbench_text import text
+from range_labels import text
 
 st.set_page_config(page_title="VacRank-Oxide", layout="wide")
 
