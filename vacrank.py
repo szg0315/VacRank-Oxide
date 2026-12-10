@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from pymatgen.core import Composition, Element
 
+from report_export import encode_report
 from tree_inference import predict
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -267,16 +268,5 @@ def site_records(text, kind):
     return records
 
 
-def report_csv(rows, extra_columns=()):
-    output = io.StringIO(newline="")
-    writer = csv.DictWriter(output, (*REPORT_COLUMNS, *extra_columns))
-    writer.writeheader()
-    for row in rows:
-        safe = row.copy()
-        # Neutralize spreadsheet formulas in user-controlled report text.
-        for column in ("formula", "site_id", "detail"):
-            value = safe[column]
-            if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
-                safe[column] = "'" + value
-        writer.writerow(safe)
-    return output.getvalue().encode("utf-8-sig")
+def report_csv(rows):
+    return encode_report(rows, REPORT_COLUMNS)

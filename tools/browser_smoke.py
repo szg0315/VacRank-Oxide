@@ -63,8 +63,11 @@ def verify_streamlit_cloud(browser, url=STREAMLIT_CLOUD_URL, timeout=75):
                     continue
                 title = (frame.get_by_role("heading", name=WORKBENCH_TITLE_ZH, exact=True)
                          .or_(frame.get_by_role("heading", name=WORKBENCH_TITLE, exact=True)).first)
-                if title.is_visible():
-                    print(f"Streamlit Cloud rendered the workbench title: {title.inner_text()}")
+                if (title.is_visible()
+                    and frame.locator("table.vr-table").is_visible()
+                    and frame.get_by_test_id("stVegaLiteChart").locator("svg, canvas").first.is_visible()
+                   ):
+                    print(f"Streamlit Cloud rendered the title, result table and chart: {title.inner_text()}")
                     return
                 wake = frame.get_by_role("button", name="Yes, get this app back up!", exact=True)
                 if not wake_requested and wake.is_visible():
@@ -72,7 +75,7 @@ def verify_streamlit_cloud(browser, url=STREAMLIT_CLOUD_URL, timeout=75):
                     wake.click(timeout=remaining_ms())
                     wake_requested = True
             page.wait_for_timeout(min(250, remaining_ms()))
-        raise TimeoutError(f"The workbench title did not appear within {timeout} seconds.")
+        raise TimeoutError(f"The workbench preview did not render within {timeout} seconds.")
 
 
 def open_sidebar(page):
@@ -232,7 +235,7 @@ def main():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--streamlit-cloud", action="store_true", help="check the hosted workbench title")
+    parser.add_argument("--streamlit-cloud", action="store_true", help="check the hosted workbench preview")
     if parser.parse_args().streamlit_cloud:
         try:
             with sync_playwright() as playwright:

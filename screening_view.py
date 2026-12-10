@@ -6,8 +6,9 @@ from html import escape
 import altair as alt
 import streamlit as st
 
+from report_export import encode_report
 from screening import SCREENING_COLUMNS, screen_results
-from vacrank import coverage_index, report_csv
+from vacrank import REPORT_COLUMNS, coverage_index
 
 
 @lru_cache(maxsize=2)
@@ -166,7 +167,7 @@ def show_result(rows, key, controls, t):
         st.caption(t("out_of_scope_hint"))
     st.html(result_table(rows, t))
     st.download_button(
-        t("download"), report_csv(rows, SCREENING_COLUMNS),
+        t("download"), encode_report(rows, (*REPORT_COLUMNS, *SCREENING_COLUMNS)),
         file_name=f'vacrank-{rows[0]["model_version"]}-results.csv',
         mime="text/csv", key=key + "_download", on_click="ignore",
     )

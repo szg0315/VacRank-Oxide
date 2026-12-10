@@ -7,8 +7,9 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from report_export import encode_report
 from screening import SCREENING_COLUMNS, screen_results
-from vacrank import (ASSETS, composition, fingerprint, formulas_from_csv, rank_formulas,
+from vacrank import (ASSETS, REPORT_COLUMNS, composition, fingerprint, formulas_from_csv, rank_formulas,
                      rank_sites, report_csv, site_records)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,7 +113,8 @@ class AppSmokeTest(unittest.TestCase):
         self.assertEqual([row["target_window_match"] for row in result], ["Yes", "Yes", "Unknown"])
         self.assertEqual([row["target_priority"] for row in result], [1, None, None])
         self.assertNotIn("target_priority", raw[0])
-        exported = list(csv.DictReader(io.StringIO(report_csv(result, SCREENING_COLUMNS).decode("utf-8-sig"))))
+        report = encode_report(result, (*REPORT_COLUMNS, *SCREENING_COLUMNS))
+        exported = list(csv.DictReader(io.StringIO(report.decode("utf-8-sig"))))
         self.assertEqual(exported[0]["top_n_highlight"], "1")
         self.assertEqual(float(exported[0]["target_min_eV_per_O"]), low)
         self.assertEqual(float(exported[0]["target_max_eV_per_O"]), high)
