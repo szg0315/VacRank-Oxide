@@ -9,6 +9,8 @@ TEXT = {
     "bound_order": ("上限不得小于下限。", "The upper bound must be at least the lower bound."),
     "range_summary": ("候选总数 {total} · 命中 {hits} · 筛除 {excluded}", "Total candidates {total} · Matched {hits} · Excluded {excluded}"),
     "range_empty_upper": ("当前 E_ov 上限过严，没有候选命中。", "The current E_ov upper bound is too strict. No candidates match."),
+    "range_empty_lower": ("当前 E_ov 下限过高，没有候选命中。", "The current E_ov lower bound is too high. No candidates match."),
+    "range_empty_gap": ("当前 E_ov 区间与候选无交集，请调整上下限。", "The E_ov interval contains no candidates. Adjust the bounds."),
     "range_empty": ("当前 E_ov 区间内没有候选命中。", "No candidates match the current E_ov bounds."),
     "range_empty_help": ("可放宽上限或调整下限，也可切换 DFT 口径。", "Raise the upper bound or adjust the lower bound. You can also switch the DFT reference."),
     "clear_range": ("清除筛选", "Clear Filters"),

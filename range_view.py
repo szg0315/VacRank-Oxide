@@ -33,10 +33,16 @@ def show_formula_result(rows, controls, t):
         st.caption(t("range_summary", total=len(complete), hits=len(hits), excluded=len(complete) - len(hits)))
     if not hits:
         numeric = [row["predicted_eV_per_O"] for row in complete if row["predicted_eV_per_O"] is not None]
+        message = "range_empty"
+        if numeric:
+            if lower is not None and lower > max(numeric):
+                message = "range_empty_lower"
+            elif upper is not None and upper < min(numeric):
+                message = "range_empty_upper"
+            else:
+                message = "range_empty_gap"
         with st.container(border=True, key="energy_empty"):
-            message = t("range_empty_upper" if upper is not None and numeric and min(numeric) > upper
-                        else "range_empty")
-            st.markdown(f"**{message}**")
+            st.markdown(f"**{t(message)}**")
             st.caption(t("range_empty_help"))
             st.button(t("clear_range"), on_click=clear_energy_bounds, key="clear_energy_range")
         return

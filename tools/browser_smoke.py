@@ -200,6 +200,25 @@ def verify_viewport(browser, url, width, height):
         cleared = download_results(page, "Download Results CSV")
         assert all(row["e_ov_min"] == row["e_ov_max"] == "None" for row in cleared)
 
+        for lower_bound, upper_bound, message in (
+            ("6", "", "The current E_ov lower bound is too high. No candidates match."),
+            ("4.4", "4.5", "The E_ov interval contains no candidates. Adjust the bounds."),
+        ):
+            sidebar = open_sidebar(page)
+            for field, value in (("upper", upper_bound), ("lower", lower_bound)):
+                bound = sidebar.locator(f".st-key-energy_{field} input")
+                bound.fill(value)
+                bound.press("Enter")
+            close_sidebar(page, narrow)
+            expect(card.locator("strong")).to_have_text(message)
+            expect(card.locator("strong")).to_have_count(1)
+            expect(card).to_have_css("background-color", "rgb(255, 255, 255)")
+            expect(page.get_by_test_id("stVegaLiteChart")).to_have_count(0)
+            expect(table).to_have_count(0)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "Empty state overflows"
+            card.get_by_role("button", name="Clear Filters").click()
+            expect(table.locator("tbody tr")).to_have_count(9)
+
         switch_page(page, "Benchmark & Data Attribution", narrow)
         expect(page.get_by_role("heading", name="Grouped Validation Results")).to_be_visible()
         open_sidebar(page).get_by_text("中文", exact=True).click()

@@ -56,6 +56,28 @@ class EnergyRangeTest(unittest.TestCase):
         self.assertEqual(row["dft_reference"], hits[0]["dft_reference"])
         self.assertEqual(row["timestamp_utc"], hits[0]["timestamp_utc"])
 
+    def test_empty_state_copy_distinguishes_energy_bounds(self):
+        cases = (
+            ("5", "", "当前 E_ov 下限过高，没有候选命中。",
+             "The current E_ov lower bound is too high. No candidates match."),
+            ("", "4", "当前 E_ov 上限过严，没有候选命中。",
+             "The current E_ov upper bound is too strict. No candidates match."),
+            ("4.3", "4.5", "当前 E_ov 区间与候选无交集，请调整上下限。",
+             "The E_ov interval contains no candidates. Adjust the bounds."),
+        )
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
+        for lower, upper, chinese, english in cases:
+            app.text_input(key="energy_lower").set_value(lower)
+            app.text_input(key="energy_upper").set_value(upper)
+            for language, expected in (("zh", chinese), ("en", english)):
+                with self.subTest(lower=lower, upper=upper, language=language):
+                    app.radio(key="work_language").set_value(language).run()
+                    visible = [item.value for item in app.markdown]
+                    explanations = {f"**{message}**" for case in cases for message in case[2:]}
+                    self.assertEqual(explanations.intersection(visible), {f"**{expected}**"})
+                    self.assertFalse(app.get("vega_lite_chart"))
+                    self.assertFalse(app.exception)
+
     def test_model_switch_empty_clear_and_invalid_do_not_show_stale_results(self):
         app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py")).run()
         app.text_input(key="energy_upper").set_value("4.5").run()
