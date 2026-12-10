@@ -1,4 +1,4 @@
-"""Localized energy-range messages, with the original workbench strings as fallback."""
+"""Localized formula-range messages, with original workbench strings as fallback."""
 
 from workbench_text import text as workbench_text
 

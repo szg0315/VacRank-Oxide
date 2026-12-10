@@ -1,4 +1,4 @@
-"""Energy-range controls and result states for batch composition screening."""
+"""Energy-range controls, result states, and CSV for batch composition screening."""
 
 import streamlit as st
 
