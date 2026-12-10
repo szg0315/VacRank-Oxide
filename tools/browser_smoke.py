@@ -73,6 +73,39 @@ def verify_streamlit_cloud(browser, url=STREAMLIT_CLOUD_URL, timeout=75):
         raise TimeoutError(f"The workbench title did not appear within {timeout} seconds.")
 
 
+def switch_page(page, name, narrow=False):
+    expand = page.get_by_test_id("stExpandSidebarButton")
+    if expand.is_visible():
+        expand.click()
+    sidebar = page.get_by_test_id("stSidebar")
+    sidebar.get_by_text(name, exact=True).click()
+    expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+    expect(page.get_by_test_id("stException")).to_have_count(0)
+    collapse = page.get_by_test_id("stSidebarCollapseButton")
+    if narrow and collapse.is_visible():
+        collapse.click()
+
+
+def verify_expert_site(page, narrow=False):
+    switch_page(page, "专家位点精筛", narrow)
+    page.get_by_role("button", name="填充并预测公开留出位点").click()
+    table = page.get_by_role("table", name="筛选结果")
+    expect(table.get_by_text("NaGdO2", exact=True)).to_be_visible()
+    expect(table.get_by_text("6.8467", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("stException")).to_have_count(0)
+
+
+def download_results(page):
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="下载完整 CSV").click()
+    download = downloaded.value
+    export = page.context.request.get(download.url)
+    assert export.status == 200, f"CSV download returned HTTP {export.status}"
+    assert export.body() == download.path().read_bytes(), "Downloaded CSV differs from the HTTP response"
+    with download.path().open(encoding="utf-8-sig", newline="") as file:
+        return list(csv.DictReader(file))
+
+
 def verify_viewport(browser, url, width, height):
     with browser.new_context(
         viewport={"width": width, "height": height}, accept_downloads=True,
@@ -92,20 +125,21 @@ def verify_viewport(browser, url, width, height):
         expect(table.locator("td.vr-num").first).to_have_css("text-align", "right")
         assert "monospace" in table.evaluate("(element) => getComputedStyle(element).fontFamily")
 
-        with page.expect_download() as downloaded:
-            page.get_by_role("button", name="下载完整 CSV").click()
-        download = downloaded.value
-        export = context.request.get(download.url)
-        assert export.status == 200, f"CSV download returned HTTP {export.status}"
-        assert export.body() == download.path().read_bytes(), "Downloaded CSV differs from the HTTP response"
-        with download.path().open(encoding="utf-8-sig", newline="") as file:
-            rows = list(csv.DictReader(file))
+        rows = download_results(page)
         assert rows and any(row["formula"] == "CeO2" for row in rows), "CSV lacks demo results"
         assert all(row["model_version"] == "v5" and math.isfinite(float(row["predicted_eV_per_O"]))
                    for row in rows), "CSV contains invalid predictions"
         expect(page.get_by_test_id("stException")).to_have_count(0)
+        narrow = width == 390
+        verify_expert_site(page, narrow)
+        site_rows = download_results(page)
+        assert len(site_rows) == 1 and site_rows[0]["model_version"] == "v4", "CSV lacks the v4 result"
+        assert site_rows[0]["site_id"] == "public-example-01", "CSV lacks the public site identifier"
+        assert math.isclose(float(site_rows[0]["predicted_eV_per_O"]), 6.846722020193255)
+        switch_page(page, "Benchmark & Data Attribution", narrow)
+        expect(page.get_by_role("heading", name="分组验证结果")).to_be_visible()
         assert not errors, "\n".join(errors)
-        print(f"{width}x{height}: page and CSV HTTP 200, {len(rows)} predictions, no browser errors")
+        print(f"{width}x{height}: all three pages passed; v5 and v4 CSV HTTP 200, no browser errors")
 
 
 def main():
