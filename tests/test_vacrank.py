@@ -75,9 +75,12 @@ class AppSmokeTest(unittest.TestCase):
         self.assertEqual(table.count("<tr>"), 3)
         self.assertIn("Ce0.95Sr0.05O2", table)
         snapshot = at.session_state.formula_result
-        at.number_input(key="window_upper").set_value(3.0).run(timeout=30)
+        at.text_input(key="energy_upper").set_value("4.5").run(timeout=30)
+        at.checkbox(key="range_audit").check().run(timeout=30)
         self.assertEqual(at.session_state.formula_result, snapshot)
         self.assertIn("窗口外", next(el.proto.body for el in at.get("html") if '<table class="vr-table"' in el.proto.body))
+        at.text_input(key="energy_lower").set_value("").run(timeout=30)
+        at.text_input(key="energy_upper").set_value("").run(timeout=30)
         at.selectbox(key="formula_model").set_value("v6").run(timeout=30)
         self.assertEqual(at.session_state.formula_result[0]["model_version"], "v6")
         at.button(key="formula_demo").click().run(timeout=30)

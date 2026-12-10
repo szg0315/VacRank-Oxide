@@ -144,14 +144,17 @@ def verify_viewport(browser, url, width, height):
         edit = page.get_by_role("textbox", name="化学式，每行一个")
         edit.fill("CeO2\nTiO2")
         edit.press("Control+Enter")
+        audit_zh = page.get_by_text("查看并导出完整批次", exact=True)
+        audit_zh.click()
         expect(table.get_by_text("TiO2", exact=True)).to_be_visible()
+        audit_zh.click()
 
         open_sidebar(page).get_by_text("EN", exact=True).click()
         expect(page.get_by_role("heading", name=WORKBENCH_TITLE, exact=True)).to_be_visible()
         sidebar = open_sidebar(page)
         expect(sidebar.get_by_role("heading", name="Global Screening Controls")).to_be_visible()
         expect(sidebar.get_by_text("Benchmark & Data Attribution", exact=True)).to_be_visible()
-        upper = sidebar.locator(".st-key-window_upper input")
+        upper = sidebar.locator(".st-key-energy_upper input")
         upper.fill("4.5")
         upper.press("Enter")
         slider = sidebar.locator(".st-key-window_top").get_by_role("slider")
@@ -162,6 +165,12 @@ def verify_viewport(browser, url, width, height):
 
         page.get_by_role("button", name="Run Public Doping Series").click()
         table = page.get_by_role("table", name="Screening Results")
+        expect(page.get_by_text("Total candidates 9", exact=False)).to_be_visible()
+        matched = download_results(page, "Download Matched CSV")
+        assert matched and len(matched) < 9
+        assert {row["target_window_match"] for row in matched} == {"Yes"}
+        assert {(float(row["e_ov_min"]), float(row["e_ov_max"])) for row in matched} == {(0.0, 4.5)}
+        page.get_by_text("Show and Export the Full Batch", exact=True).click()
         expect(table.locator("tbody tr")).to_have_count(9)
         expect(table.get_by_role("columnheader", name="Target Match")).to_be_visible()
         expect(table.locator(".vr-priority")).to_have_count(1)
@@ -173,6 +182,23 @@ def verify_viewport(browser, url, width, height):
         assert {row["target_window_match"] for row in rows} == {"Yes", "No"}
         assert all(float(row["target_max_eV_per_O"]) == 4.5 and row["top_n_highlight"] == "1" for row in rows)
         assert sum(row["target_priority"] == "1" for row in rows) == 1
+
+        upper = open_sidebar(page).locator(".st-key-energy_upper input")
+        upper.fill("3")
+        upper.press("Enter")
+        close_sidebar(page, narrow)
+        expect(page.get_by_text("Total candidates 9 · Matched 0 · Excluded 9", exact=True)).to_be_visible()
+        card = page.locator(".st-key-energy_empty")
+        expect(card.get_by_text("The current E_ov upper bound is too strict.", exact=False)).to_be_visible()
+        expect(card).to_have_css("background-color", "rgb(255, 255, 255)")
+        expect(page.get_by_test_id("stVegaLiteChart")).to_have_count(0)
+        expect(table).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "Empty state overflows"
+        card.get_by_role("button", name="Clear Filters").click()
+        expect(page.get_by_text("Total candidates 9 · Matched 9 · Excluded 0", exact=True)).to_be_visible()
+        expect(table.locator("tbody tr")).to_have_count(9)
+        cleared = download_results(page, "Download Results CSV")
+        assert all(row["e_ov_min"] == row["e_ov_max"] == "None" for row in cleared)
 
         switch_page(page, "Benchmark & Data Attribution", narrow)
         expect(page.get_by_role("heading", name="Grouped Validation Results")).to_be_visible()

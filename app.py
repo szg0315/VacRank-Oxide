@@ -6,6 +6,7 @@ from pathlib import Path
 import streamlit as st
 
 from vacrank import ASSETS, DEMO_FORMULAS, formulas_from_csv, rank_formulas, rank_sites, site_columns, site_records
+from range_view import energy_bounds, show_formula_result
 from screening_view import show_result
 from workbench_text import text
 
@@ -28,6 +29,9 @@ STYLES = """
 .vr-badge {white-space: nowrap;}
 .vr-section {border-top: 1px solid #E5E7EB; padding-top: .85rem; margin-top: .45rem;}
 .vr-section h3 {font-size: 1rem; padding: 0; margin: 0 0 .25rem;}
+.st-key-energy_empty {background: #FFFFFF;}
+.st-key-energy_lower input, .st-key-energy_upper input {font-family: monospace; text-align: right;}
+.st-key-energy_summary [data-testid="stCaptionContainer"] p {white-space: nowrap; overflow-x: auto;}
 .vr-table-wrap {overflow: auto; max-height: 32rem; border: 1px solid #E5E7EB; scroll-margin-top: 4rem;}
 .vr-table, .stMarkdown table {font-family: monospace; font-variant-numeric: tabular-nums;}
 .vr-table {width: 100%; border-collapse: collapse; font-size: .85rem; color: #1F2937;}
@@ -80,17 +84,21 @@ def sidebar(t):
     with st.sidebar:
         st.markdown("---")
         st.subheader(t("controls"))
-        st.markdown(t("window"))
-        left, right = st.columns(2)
-        lower = left.number_input(t("lower"), value=0.0, step=0.1, format="%.3f", key="window_lower")
-        upper = right.number_input(t("upper"), value=5.0, step=0.1, format="%.3f", key="window_upper")
-        if lower <= upper:
-            st.session_state.valid_window = (lower, upper)
+        if page == "formula":
+            bounds = energy_bounds(t)
         else:
-            st.warning(t("invalid_window"))
+            st.markdown(t("window"))
+            left, right = st.columns(2)
+            lower = left.number_input(t("lower"), value=0.0, step=0.1, format="%.3f", key="window_lower")
+            upper = right.number_input(t("upper"), value=5.0, step=0.1, format="%.3f", key="window_upper")
+            if lower <= upper:
+                st.session_state.valid_window = (lower, upper)
+            else:
+                st.warning(t("invalid_window"))
+            bounds = st.session_state.get("valid_window", (0.0, 5.0))
         top_n = st.slider(t("top"), 1, 10, 3, key="window_top")
         st.caption(t("screening_hint"))
-    return page, (*st.session_state.get("valid_window", (0.0, 5.0)), top_n)
+    return page, (*bounds, top_n) if bounds is not None else None
 
 
 def formula_demo():
@@ -121,13 +129,13 @@ def formula_page(controls, t):
         except (ValueError, UnicodeError):
             st.error(t("bad_csv"))
             formulas = []
-    if formulas:
+    if formulas and controls is not None:
         snapshot = (version, tuple(formulas))
         if snapshot != st.session_state.get("formula_snapshot"):
             st.session_state.formula_result = rank_formulas(formulas, version)
             st.session_state.formula_snapshot = snapshot
-        show_result(st.session_state.formula_result, "formula_result", controls, t)
-    elif source == "paste_formula":
+        show_formula_result(st.session_state.formula_result, controls, t)
+    elif not formulas and source == "paste_formula":
         st.caption(t("formula_empty"))
     with st.expander(t("coverage_help")):
         st.markdown(t("coverage_copy"))
@@ -192,15 +200,16 @@ language = st.sidebar.radio("语言 / Language", ["zh", "en"], format_func={"zh"
 if language == "zh":
     st.html(ZH_UPLOAD_STYLES)
 t = partial(text, language)
-page, controls = sidebar(t)
 
 # Preserve text and input-mode choices when switching workbench pages.
 for key, default in {
     "formula_text": DEFAULT_FORMULAS, "formula_input": "paste_formula", "formula_model": "v5",
     "site_text": "", "site_input": "paste_site",
+    "energy_lower": "0.0", "energy_upper": "5.0",
 }.items():
     st.session_state[key] = st.session_state.get(key, default)
 
+page, controls = sidebar(t)
 if page == "formula":
     formula_page(controls, t)
 elif page == "site":
