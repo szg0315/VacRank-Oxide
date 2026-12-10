@@ -7,6 +7,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from screening import SCREENING_COLUMNS, screen_results
 from vacrank import (ASSETS, composition, fingerprint, formulas_from_csv, rank_formulas,
                      rank_sites, report_csv, site_records)
 
@@ -69,32 +70,53 @@ class AppSmokeTest(unittest.TestCase):
     def test_demo_site_and_methods_navigation(self):
         at = AppTest.from_file(str(ROOT / "app.py")).run(timeout=30)
         self.assertFalse(at.exception)
-        self.assertTrue(any("Pre-DFT Oxygen Vacancy Formation Energy Workbench" in el.proto.body
-                            for el in at.get("html")))
+        table = next(el.proto.body for el in at.get("html") if '<table class="vr-table"' in el.proto.body)
+        self.assertEqual(table.count("<tr>"), 3)
+        self.assertIn("Ce0.95Sr0.05O2", table)
+        snapshot = at.session_state.formula_result
+        at.number_input(key="window_upper").set_value(3.0).run(timeout=30)
+        self.assertEqual(at.session_state.formula_result, snapshot)
+        self.assertIn("窗口外", next(el.proto.body for el in at.get("html") if '<table class="vr-table"' in el.proto.body))
         at.selectbox(key="formula_model").set_value("v6").run(timeout=30)
-        at.button[0].click().run(timeout=30)
+        self.assertEqual(at.session_state.formula_result[0]["model_version"], "v6")
+        at.button(key="formula_demo").click().run(timeout=30)
         self.assertFalse(at.exception)
         table = next(el.proto.body for el in at.get("html") if '<table class="vr-table"' in el.proto.body)
         self.assertEqual(table.count("<tr>"), 10)
-        self.assertIn("● Exact Composition", table)
-        self.assertIn("▲ Known System", table)
-        self.assertIn("■ Element-Only / Extrapolation", table)
-        self.assertIn("[Out-of-Scope]", table)
+        self.assertIn("精确组成已见", table)
+        self.assertIn("元素体系已见", table)
+        self.assertIn("仅元素已见", table)
+        self.assertIn("超出适用范围", table)
         self.assertIn("训练集精确匹配", table)
         self.assertIn("同体系训练组成", table)
+        at.radio(key="work_language").set_value("en").run(timeout=30)
         chart = json.loads(at.get("vega_lite_chart")[0].proto.spec)
-        self.assertEqual(chart["encoding"]["x"]["title"], "Predicted E_ov (eV/O)")
+        self.assertEqual(chart["encoding"]["x"]["title"], "Predicted Formation Energy E_ov (eV/O)")
+        self.assertEqual(chart["encoding"]["color"]["condition"]["value"], "#1B365D")
         self.assertFalse(chart["config"]["axis"]["grid"])
         self.assertTrue(at.get("download_button"))
-        at.sidebar.radio[0].set_value("专家位点精筛").run(timeout=30)
-        at.button[0].click().run(timeout=30)
+        at.radio(key="work_page").set_value("site").run(timeout=30)
+        at.button(key="site_demo").click().run(timeout=30)
         self.assertFalse(at.exception)
         table = next(el.proto.body for el in at.get("html") if '<table class="vr-table"' in el.proto.body)
         self.assertIn('class="vr-num">6.8467</td>', table)
         self.assertIn("public-example-01", table)
-        at.sidebar.radio[0].set_value("Benchmark & Data Attribution").run(timeout=30)
+        at.radio(key="work_page").set_value("methods").run(timeout=30)
         self.assertFalse(at.exception)
         self.assertTrue(any("CC BY 4.0" in block.value for block in at.markdown))
+
+    def test_screening_bounds_priorities_and_export(self):
+        raw = rank_formulas(["CeO2", "TiO2", "=1+1"], "v5")
+        low, high = (row["predicted_eV_per_O"] for row in raw[:2])
+        result = screen_results(raw, low, high, 1)
+        self.assertEqual([row["target_window_match"] for row in result], ["Yes", "Yes", "Unknown"])
+        self.assertEqual([row["target_priority"] for row in result], [1, None, None])
+        self.assertNotIn("target_priority", raw[0])
+        exported = list(csv.DictReader(io.StringIO(report_csv(result, SCREENING_COLUMNS).decode("utf-8-sig"))))
+        self.assertEqual(exported[0]["top_n_highlight"], "1")
+        self.assertEqual(float(exported[0]["target_min_eV_per_O"]), low)
+        self.assertEqual(float(exported[0]["target_max_eV_per_O"]), high)
+        self.assertEqual(exported[-1]["formula"], "'=1+1")
 
 
 if __name__ == "__main__":

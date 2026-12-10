@@ -267,9 +267,9 @@ def site_records(text, kind):
     return records
 
 
-def report_csv(rows):
+def report_csv(rows, extra_columns=()):
     output = io.StringIO(newline="")
-    writer = csv.DictWriter(output, REPORT_COLUMNS)
+    writer = csv.DictWriter(output, (*REPORT_COLUMNS, *extra_columns))
     writer.writeheader()
     for row in rows:
         safe = row.copy()

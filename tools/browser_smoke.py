@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VIEWPORTS = ((1440, 960), (390, 844))
 STREAMLIT_CLOUD_URL = "https://vacrank-oxide.streamlit.app/"
 WORKBENCH_TITLE = "VacRank-Oxide | Pre-DFT Oxygen Vacancy Formation Energy Workbench"
+WORKBENCH_TITLE_ZH = "VacRank-Oxide | DFT 前氧空位形成能筛选工作台"
 
 
 def wait_for_server(server, url):
@@ -60,9 +61,10 @@ def verify_streamlit_cloud(browser, url=STREAMLIT_CLOUD_URL, timeout=75):
             for frame in page.frames:
                 if urlsplit(frame.url).netloc != app_origin or frame.is_detached():
                     continue
-                title = frame.get_by_role("heading", name=WORKBENCH_TITLE, exact=True)
+                title = (frame.get_by_role("heading", name=WORKBENCH_TITLE_ZH, exact=True)
+                         .or_(frame.get_by_role("heading", name=WORKBENCH_TITLE, exact=True)).first)
                 if title.is_visible():
-                    print(f"Streamlit Cloud rendered the workbench title: {WORKBENCH_TITLE}")
+                    print(f"Streamlit Cloud rendered the workbench title: {title.inner_text()}")
                     return
                 wake = frame.get_by_role("button", name="Yes, get this app back up!", exact=True)
                 if not wake_requested and wake.is_visible():
@@ -73,17 +75,24 @@ def verify_streamlit_cloud(browser, url=STREAMLIT_CLOUD_URL, timeout=75):
         raise TimeoutError(f"The workbench title did not appear within {timeout} seconds.")
 
 
-def switch_page(page, name, narrow=False):
+def open_sidebar(page):
     expand = page.get_by_test_id("stExpandSidebarButton")
     if expand.is_visible():
         expand.click()
-    sidebar = page.get_by_test_id("stSidebar")
-    sidebar.get_by_text(name, exact=True).click()
-    expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
-    expect(page.get_by_test_id("stException")).to_have_count(0)
+    return page.get_by_test_id("stSidebar")
+
+
+def close_sidebar(page, narrow):
     collapse = page.get_by_test_id("stSidebarCollapseButton")
     if narrow and collapse.is_visible():
         collapse.click()
+
+
+def switch_page(page, name, narrow=False):
+    open_sidebar(page).get_by_text(name, exact=True).click()
+    expect(page.get_by_role("heading", name=name, exact=True)).to_be_visible()
+    expect(page.get_by_test_id("stException")).to_have_count(0)
+    close_sidebar(page, narrow)
 
 
 def verify_expert_site(page, narrow=False):
@@ -95,9 +104,9 @@ def verify_expert_site(page, narrow=False):
     expect(page.get_by_test_id("stException")).to_have_count(0)
 
 
-def download_results(page):
+def download_results(page, label="下载完整 CSV"):
     with page.expect_download() as downloaded:
-        page.get_by_role("button", name="下载完整 CSV").click()
+        page.get_by_role("button", name=label).click()
     download = downloaded.value
     export = page.context.request.get(download.url)
     assert export.status == 200, f"CSV download returned HTTP {export.status}"
@@ -117,29 +126,75 @@ def verify_viewport(browser, url, width, height):
 
         response = page.goto(url, wait_until="domcontentloaded")
         assert response is not None and response.status == 200, "Page did not return HTTP 200"
-        page.get_by_role("button", name="运行公开掺杂梯度示例").click()
         table = page.get_by_role("table", name="筛选结果")
-        expect(table.get_by_text("CeO2", exact=True)).to_be_visible()
+        expect(table.get_by_text("CeO2", exact=True)).to_be_visible(timeout=12000)
+        expect(table.get_by_text("Ce0.95Sr0.05O2", exact=True)).to_be_visible()
+        expect(table.locator("tbody tr")).to_have_count(2)
+        expect(table.locator("summary")).to_have_count(2)
+        expect(table.get_by_text("窗口内", exact=False).first).to_be_visible()
         expect(page.get_by_test_id("stVegaLiteChart").locator("svg, canvas").first).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "Page overflows its viewport"
         expect(table.locator("td.vr-num").first).to_have_css("text-align", "right")
         assert "monospace" in table.evaluate("(element) => getComputedStyle(element).fontFamily")
 
-        rows = download_results(page)
-        assert rows and any(row["formula"] == "CeO2" for row in rows), "CSV lacks demo results"
-        assert all(row["model_version"] == "v5" and math.isfinite(float(row["predicted_eV_per_O"]))
-                   for row in rows), "CSV contains invalid predictions"
-        expect(page.get_by_test_id("stException")).to_have_count(0)
         narrow = width == 390
+        edit = page.get_by_role("textbox", name="化学式，每行一个")
+        edit.fill("CeO2\nTiO2")
+        edit.press("Control+Enter")
+        expect(table.get_by_text("TiO2", exact=True)).to_be_visible()
+
+        open_sidebar(page).get_by_text("EN", exact=True).click()
+        expect(page.get_by_role("heading", name=WORKBENCH_TITLE, exact=True)).to_be_visible()
+        sidebar = open_sidebar(page)
+        expect(sidebar.get_by_role("heading", name="Global Screening Controls")).to_be_visible()
+        expect(sidebar.get_by_text("Benchmark & Data Attribution", exact=True)).to_be_visible()
+        upper = sidebar.locator(".st-key-window_upper input")
+        upper.fill("4.5")
+        upper.press("Enter")
+        slider = sidebar.locator(".st-key-window_top").get_by_role("slider")
+        slider.press("Home")
+        expect(slider).to_have_value("1")
+        close_sidebar(page, narrow)
+        expect(page.get_by_role("textbox", name="Formulas, One per Line")).to_have_value("CeO2\nTiO2")
+
+        page.get_by_role("button", name="Run Public Doping Series").click()
+        table = page.get_by_role("table", name="Screening Results")
+        expect(table.locator("tbody tr")).to_have_count(9)
+        expect(table.get_by_role("columnheader", name="Target Match")).to_be_visible()
+        expect(table.locator(".vr-priority")).to_have_count(1)
+        expect(table.get_by_text("Outside Window").first).to_be_visible()
+        expect(table.get_by_text("In Window").first).to_be_visible()
+        expect(page.get_by_role("heading", name="Candidate Ranking")).to_be_visible()
+        rows = download_results(page, "Download Results CSV")
+        assert len(rows) == 9 and all(row["model_version"] == "v5" for row in rows)
+        assert {row["target_window_match"] for row in rows} == {"Yes", "No"}
+        assert all(float(row["target_max_eV_per_O"]) == 4.5 and row["top_n_highlight"] == "1" for row in rows)
+        assert sum(row["target_priority"] == "1" for row in rows) == 1
+
+        switch_page(page, "Benchmark & Data Attribution", narrow)
+        expect(page.get_by_role("heading", name="Grouped Validation Results")).to_be_visible()
+        open_sidebar(page).get_by_text("中文", exact=True).click()
+        expect(page.get_by_role("heading", name="基准评测与数据署名", exact=True)).to_be_visible()
+        close_sidebar(page, narrow)
+        switch_page(page, "化学式批量初筛", narrow)
+        page.get_by_text("上传 CSV", exact=True).click()
+        upload = page.get_by_test_id("stFileUploaderDropzone")
+        expect(upload).to_be_visible()
+        assert upload.locator("button").evaluate(
+            '(element) => getComputedStyle(element, "::after").content'
+        ) == '"选择文件"'
+        upload.locator('input[type="file"]').set_input_files({
+            "name": "sample.csv", "mimeType": "text/csv", "buffer": b"formula\nZrO2\n",
+        })
+        expect(page.get_by_role("table", name="筛选结果").get_by_text("ZrO2", exact=True)).to_be_visible()
         verify_expert_site(page, narrow)
         site_rows = download_results(page)
         assert len(site_rows) == 1 and site_rows[0]["model_version"] == "v4", "CSV lacks the v4 result"
         assert site_rows[0]["site_id"] == "public-example-01", "CSV lacks the public site identifier"
         assert math.isclose(float(site_rows[0]["predicted_eV_per_O"]), 6.846722020193255)
-        switch_page(page, "Benchmark & Data Attribution", narrow)
-        expect(page.get_by_role("heading", name="分组验证结果")).to_be_visible()
+        assert site_rows[0]["target_window_match"] == "No"
         assert not errors, "\n".join(errors)
-        print(f"{width}x{height}: all three pages passed; v5 and v4 CSV HTTP 200, no browser errors")
+        print(f"{width}x{height}: zero-click preview, live input, bilingual pages, screening and v4/v5 CSV HTTP 200")
 
 
 def main():
